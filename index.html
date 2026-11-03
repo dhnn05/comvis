@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101512">
+  <title>GS-04 | Gesture Synth Thumb Fixed</title>
+  <style>
+    :root {
+      --bg: #0b100e;
+      --panel: #161b18;
+      --panel2: #202622;
+      --border: #3a423c;
+      --muted: #929f98;
+      --text: #f0f1e7;
+      --mint: #95efd9;
+      --orange: #fa795d;
+      --gold: #efc559;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); }
+    body { font-family: "Courier New", Consolas, monospace; }
+    button, select, input { font: inherit; }
+    button, select { cursor: pointer; }
+    button:focus-visible, select:focus-visible, input:focus-visible {
+      outline: 2px solid var(--mint); outline-offset: 3px;
+    }
+    .app { width: min(1400px, calc(100% - 26px)); margin: 13px auto 28px; border: 1px solid #354038; background: var(--panel); box-shadow: 0 24px 80px #0009; }
+    .banner { min-height: 51px; display: flex; justify-content: space-between; align-items: center; padding: 14px 20px;
+      background: var(--mint); color: #091512; font-size: 13px; font-weight: 800; letter-spacing: .14em; gap: 15px; }
+    .bar { min-height: 66px; display: flex; justify-content: space-between; align-items: center; padding: 10px 20px;
+      background: #171d19; border-bottom: 1px solid var(--border); gap: 16px; flex-wrap: wrap; }
+    .bar-left { display:flex; align-items:center; gap: 13px; color: #d1d9d1; font-size: 12px; letter-spacing: .07em; }
+    .light { width: 10px; height: 10px; border-radius: 50%; background: #818d82; box-shadow: 0 0 0 3px #ffffff0b; }
+    .light.on { background: var(--mint); box-shadow: 0 0 16px #83ebc889; }
+    .live { color: var(--gold); font-weight: 700; font-size: 16px; letter-spacing: .18em; margin-left: 20px; }
+    .bar-right { display:flex; align-items:center; gap: 9px; }
+    .action { background: #212722; border: 1px solid #445047; color: #e0e8df; padding: 11px 15px; min-height: 38px; font-size: 12px; letter-spacing: .02em; }
+    .action:hover:not(:disabled) { border-color: var(--mint); color: var(--mint); }
+    .action:disabled { opacity: .43; cursor: not-allowed; }
+    .record { border-color: #9a523f; color: var(--orange); }
+    .record.recording { background: #57291f; border-color: var(--orange); color: #fff2ec; animation: pulse 1s infinite; }
+    @keyframes pulse { 50% { opacity: .60; } }
+    .view { height: clamp(370px, 58vw, 690px); max-height: 72vh; min-height: 310px;
+      position: relative; isolation: isolate; overflow: hidden; background: radial-gradient(ellipse at 45% 48%, #384440, #191e1b 80%); }
+    .camera, .landmarks { position:absolute; inset:0; display:block; width: 100%; height: 100%; object-fit:cover; transform:scaleX(-1); }
+    .camera { filter: grayscale(.88) brightness(.64) contrast(.95); }
+    .landmarks { pointer-events:none; }
+    .vignette { position: absolute; inset: 0; pointer-events:none;
+      background: linear-gradient(180deg, #151b1c66, transparent 26%, transparent 70%, #0e1510aa),
+        radial-gradient(ellipse, transparent 40%, #0005 100%); }
+    .guides { position:absolute; inset:0; display:grid; grid-template-columns:repeat(10,1fr); pointer-events:none; }
+    .guides span { border-left:1px solid #e8f8ec15; }
+    .guides span:last-child { border-right:1px solid #e8f8ec15; }
+    .overlay-label { position:absolute; font-size: 11px; color: #e8eee1a8; letter-spacing:.04em; pointer-events:none; }
+    .top-left { top:18px; left:20px; }
+    .top-right { top:18px; right:20px; }
+    .bottom-left { bottom:19px; left:20px; }
+    .bottom-mid { bottom:19px; left:50%; transform:translateX(-50%); }
+    .bottom-right { bottom:19px; right:20px; }
+    .info { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width: min(460px,calc(100% - 34px));
+      padding:24px 25px; background:#111815e8; border:1px solid #6e8173; text-align:center; box-shadow: 0 14px 80px #0007; }
+    .info h2 { font-size:18px; margin:0 0 10px; color:var(--mint); letter-spacing:.1em; }
+    .info p { color:#d0d9d1; font-size:12px; line-height:1.75; margin:8px 0 18px; overflow-wrap:anywhere; max-height:35vh; overflow:auto; }
+    .primary { background:var(--mint); border:1px solid var(--mint); color:#112319; padding:13px 18px; font-size:12px; font-weight:bold; }
+    .primary:hover { background:#d1fff1; }
+    .statusline { position:absolute; left:50%; bottom:54px; transform:translateX(-50%); z-index:1; background:#121712d9;
+      border:1px solid #576055; padding:10px 15px; color:#dbe6d9; font-size:11px; text-align:center; white-space:normal; max-width:90%; }
+    .keys { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); border-top:1px solid #515a50; border-bottom:1px solid #535d51; }
+    .key { min-width:0; padding:13px 8px; text-align:center; background:#121713; color:#a8b4ac; border-right:1px solid #374238; display:flex; flex-direction:column; gap:6px; align-items:stretch; }
+    .key:last-child { border-right:0; }
+    .finger-tag { font-size:10px; letter-spacing:.08em; color:#a6b7a7; }
+    .preview { padding:8px 5px; border:1px solid #354239; background:#1a231d; color:#e1e9dd; font-size:12px; font-weight:700; min-height:36px; }
+    .preview:hover, .preview:focus-visible { border-color:var(--mint); }
+    .preview.note { color:#faab98; }
+    .preview.chord { color:var(--mint); }
+    .key.on-left .preview.note { background:#8b4232; color:#fff7ef; border-color:var(--orange); }
+    .key.on-right .preview.chord { background:#316b5b; color:#f2fff9; border-color:var(--mint); }
+    .swap { display:flex; gap:9px; align-items:center; font-size:12px; color:#f3f2dd; cursor:pointer; user-select:none; }
+    .swap input { accent-color:var(--mint); width:17px; height:17px; }
+    .duo-status { position:absolute; top:46px; left:50%; transform:translateX(-50%); display:flex; justify-content:center; gap:9px; max-width:96%; flex-wrap:wrap; z-index:1; pointer-events:none; }
+    .duo-pill { font-size:11px; color:#dce8df; padding:7px 11px; background:#0c1613d9; border:1px solid #5f7267; min-width:120px; text-align:center; }
+    .duo-pill.left { border-color:#b96b5a; }
+    .duo-pill.right { border-color:#6ca894; }
+    .controls { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); border-bottom:1px solid #2f3832; }
+    .field { min-width:0; padding:20px 19px 18px; border-right:1px solid #465147; background:#1e251f; }
+    .field:last-child { border-right:0; }
+    .finger-readout { position:absolute; z-index:2; left:50%; top:88px; transform:translateX(-50%); width:max-content; max-width:94%; display:flex; flex-wrap:wrap; gap:7px; justify-content:center; pointer-events:none; }
+    .finger-readout span { background:#0b1712e6; border:1px solid #536f5b; padding:6px 10px; color:#d9f4df; font-size:11px; white-space:normal; line-height:1.6; }
+    .finger-readout b { color:var(--gold); }
+    .field label { display:block; color:#aab8aa; font-size:11px; letter-spacing:.10em; margin-bottom:11px; }
+    .field select { width:100%; min-width:0; appearance:none; border:0; border-radius:0; background:transparent;
+      padding: 3px 20px 3px 0; color:#fffdf0; font-size:13px; font-weight:700; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23d7e3d6' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right center; }
+    option { background: #1b221c; color:white; }
+    .range-row { display:flex; gap:12px; align-items:center; }
+    input[type="range"] { width:100%; accent-color:var(--gold); cursor:pointer; }
+    .range-value { color:var(--gold); min-width:22px; font-size:12px; text-align:right; }
+    .foot { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; padding:14px 20px; gap:12px; background:#111713;
+      color:#89998e; font-size:11px; line-height:1.6; }
+    .foot strong { color:#bfcec2; }
+    .hidden { display:none !important; }
+    .gesture-guide { display:flex; gap:10px; align-items:center; justify-content:center; flex-wrap:wrap;
+      background:#111914; border-bottom:1px solid #414b41; padding:10px 18px; font-size:10px; color:#b9c8b9; line-height:1.6; }
+    .gesture-guide b { color:var(--mint); }
+    @media (max-width: 1100px) {
+      .keys { grid-template-columns:repeat(4,minmax(0,1fr)); }
+      .key { border-bottom:1px solid #374238; }
+      .key:nth-child(4n) { border-right:0; }
+    }
+    @media (max-width: 800px) {
+      .banner { font-size:10px; padding:13px; }
+      .bar { padding:10px; }
+      .live { display:none; }
+      .controls { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .finger-readout { top:89px; }
+      .finger-readout span { font-size:9px; }
+      .field { padding:15px 13px; border-bottom:1px solid var(--border); }
+      .field:nth-child(2n) { border-right:0; }
+      .field:last-child { grid-column:span 2; }
+      .view { height:54vh; min-height:320px; }
+      .action { padding:9px 10px; font-size:11px; }
+      .bar-left { font-size:10px; }
+      .key { padding:10px 3px; gap:5px; }
+      .preview { padding:7px 2px; font-size:10px; min-height:30px; }
+      .duo-pill { font-size:9px; min-width:108px; }
+    }
+    @media (max-width: 440px) {
+      .keys { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .key { border-right:1px solid #374238; }
+      .key:nth-child(2n) { border-right:0; }
+      .gesture-guide { justify-content:flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="banner">
+      <span>GS-04 / THUMB DETECTION FIXED</span>
+      <span>HAND SIGNAL &rarr; SOUND</span>
+    </header>
+    <section class="bar">
+      <div class="bar-left">
+        <span class="light" id="light"></span>
+        <span id="handCount">0/2 HANDS &middot; CAMERA OFF</span>
+        <span class="live" id="liveNote">L: -- &nbsp; | &nbsp; R: --</span>
+      </div>
+      <div class="bar-right">
+        <button class="action record" id="recordButton" type="button" disabled>RECORD 15S</button>
+        <button class="action" id="stopButton" type="button" disabled>STOP</button>
+      </div>
+    </section>
+
+    <section class="view" aria-label="Live webcam and gesture tracking">
+      <video class="camera" id="camera" autoplay muted playsinline></video>
+      <canvas class="landmarks" id="canvas"></canvas>
+      <div class="vignette"></div>
+      <div class="guides" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      <div class="overlay-label top-left">LEFT HAND / MELODY</div>
+      <div class="overlay-label top-right">RIGHT HAND / HARMONY</div>
+      <div class="overlay-label bottom-left">8 GESTURES = NOTE</div>
+      <div class="overlay-label bottom-mid">Y = FILTER</div>
+      <div class="overlay-label bottom-right">8 GESTURES = CHORD</div>
+      <div class="duo-status"><span class="duo-pill left" id="leftStatus">LEFT: --</span><span class="duo-pill right" id="rightStatus">RIGHT: --</span></div>
+      <div class="finger-readout hidden" id="fingerReadout"><span id="leftFingers">LEFT: --</span><span id="rightFingers">RIGHT: --</span></div>
+      <div class="info" id="welcome">
+        <h2>GESTURE SYNTH / GS-04</h2>
+        <p>Dengan Key C dan Scale Major, delapan gestur mencakup satu oktaf: <strong>1–5 jari</strong> = C, D, E, F, G; <strong>ibu jari + kelingking</strong> = A; <strong>ibu jari + telunjuk + kelingking</strong> = B; <strong>telunjuk + kelingking</strong> = C tinggi. Tangan kiri untuk melodi, tangan kanan untuk chord. Kepalkan tangan untuk diam.</p>
+        <button class="primary" id="startButton" type="button">START CAMERA + SOUND</button>
+      </div>
+      <div class="statusline hidden" id="hint">Gunakan 1–5 jari atau tiga kombinasi khusus. Kiri = nada; kanan = chord.</div>
+    </section>
+
+    <div class="keys" id="keys" aria-label="Eight finger gestures: preview left notes and right chords"></div>
+    <div class="gesture-guide"><b>PETA GESTUR</b><span id="scaleGuide">Key C Major: C D E F G A B C↑</span><span>·</span><span>6 = Ibu + Kelingking</span><span>·</span><span>7 = Ibu + Telunjuk + Kelingking</span><span>·</span><span>8 = Telunjuk + Kelingking</span></div>
+
+    <section class="controls">
+      <div class="field"><label for="swapHands">HAND MAPPING</label>
+        <label class="swap"><input type="checkbox" id="swapHands"> TUKAR KIRI / KANAN</label>
+      </div>
+      <div class="field"><label for="tonic">KEY</label>
+        <select id="tonic"><option value="0">C</option><option value="1">C#</option><option value="2">D</option><option value="3">D#</option><option value="4">E</option><option value="5">F</option><option value="6">F#</option><option value="7">G</option><option value="8">G#</option><option value="9">A</option><option value="10">A#</option><option value="11">B</option></select>
+      </div>
+      <div class="field"><label for="scale">SCALE</label>
+        <select id="scale"><option value="PENTATONIC">PENTATONIC</option><option value="MAJOR" selected>MAJOR</option><option value="MINOR">MINOR</option></select>
+      </div>
+      <div class="field"><label for="wave">WAVE</label>
+        <select id="wave"><option value="triangle">TRIANGLE</option><option value="sine">SINE</option><option value="sawtooth">SAWTOOTH</option><option value="square">SQUARE</option></select>
+      </div>
+      <div class="field"><label for="thumbSensitivity">SENSITIVITAS IBU JARI</label>
+        <div class="range-row"><input type="range" id="thumbSensitivity" min="20" max="95" value="65" aria-label="Sensitivitas deteksi ibu jari"><span class="range-value" id="thumbSensitivityValue">65</span></div>
+      </div>
+      <div class="field"><label for="volume">VOLUME</label>
+        <div class="range-row"><input type="range" id="volume" min="0" max="100" value="72" aria-label="Volume"><span class="range-value" id="volumeValue">72</span></div>
+      </div>
+    </section>
+    <footer class="foot">
+      <span><strong>GESTURE:</strong> 1–5 JARI + 3 KOMBINASI = 8 NADA/CHORD &middot; 0 JARI = DIAM &middot; Y = FILTER &middot; SENSITIVITAS IBU JARI BISA DIATUR</span>
+      <span>Lihat status IBU:1 jika terbuka; IBU:0 jika tertutup &middot; Jika tangan tertukar, centang TUKAR</span>
+    </footer>
+  </main>
+
+  <script type="module">
+    // MediaPipe Hand Landmarker: browser inference, 21 hand landmarks, max two hands.
+    // Load MediaPipe only after the user clicks START, keeping the UI responsive offline.
+    let HandLandmarker = null;
+    let FilesetResolver = null;
+
+    // Versi tanpa npm/build. Memakai file .mjs resmi melalui CDN dengan fallback.
+    // Hand tracking dan audio diproses secara lokal di browser pengguna.
+    const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+    const MEDIAPIPE_SOURCES = [
+      { name: "unpkg", url: "https://unpkg.com/@mediapipe/tasks-vision@0.10.35" },
+      { name: "jsDelivr", url: "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35" }
+    ];
+    const $ = (id) => document.getElementById(id);
+    const video = $("camera");
+    const canvas = $("canvas");
+    const ctx2d = canvas.getContext("2d");
+    const startButton = $("startButton");
+    const stopButton = $("stopButton");
+    const recordButton = $("recordButton");
+    const handCount = $("handCount");
+    const liveNote = $("liveNote");
+    const hint = $("hint");
+    const welcome = $("welcome");
+    const colors = { Left: "#fa795d", Right: "#95efd9" };
+    const labels = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    const scales = {
+      PENTATONIC: [0, 2, 4, 7, 9],
+      MAJOR: [0, 2, 4, 5, 7, 9, 11],
+      MINOR: [0, 2, 3, 5, 7, 8, 10]
+    };
+    const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+    // MediaPipe memberikan X/Y ternormalisasi. X dan Y memiliki satuan piksel
+    // berbeda pada kamera widescreen; koreksi aspect ratio menghindari sudut palsu.
+    const aspectRatio = () => (video.videoWidth && video.videoHeight)
+      ? video.videoWidth / video.videoHeight : 16 / 9;
+    const distance = (a, b) => Math.hypot((a.x - b.x) * aspectRatio(), a.y - b.y);
+    const freq = (midi) => 440 * 2 ** ((midi - 69) / 12);
+    const midiName = (midi) => labels[midi % 12] + (Math.floor(midi / 12) - 1);
+    let fingerNotes = [];
+    let fingerChords = [];
+    // Label sesuai delapan gerakan yang diminta, bukan delapan jari.
+    const GESTURE_LABELS = [
+      "1 JARI", "2 JARI", "3 JARI", "4 JARI", "5 JARI",
+      "IBU + KEL", "IBU + TEL + KEL", "TEL + KEL"
+    ];
+    const FINGER_STABLE_FRAMES = 3; // 3 frame berturut-turut agar bunyi tidak meloncat
+    let handLandmarker = null;
+    let useGpu = true;
+    let stream = null;
+    let running = false;
+    let starting = false;
+    let requestId = 0;
+    let lastVideoTime = -1;
+    let lastDetection = 0;
+    let visibleHands = 0;
+    let recorder = null;
+    let recordedChunks = [];
+    let recordTimeout = null;
+    let recordInterval = null;
+    const hands = {
+      Left: { count: 0, candidate: -1, frames: 0, y: .5, detected: false, fingers: null, thumbOpen: false },
+      Right: { count: 0, candidate: -1, frames: 0, y: .5, detected: false, fingers: null, thumbOpen: false }
+    };
+
+    class SoundEngine {
+      constructor() {
+        this.audio = null;
+        this.voices = {};
+        this.master = null;
+        this.recordDestination = null;
+      }
+      async init() {
+        if (!this.audio) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) throw new Error("Browser tidak mendukung Web Audio API.");
+          this.audio = new AC({ latencyHint: "interactive" });
+          this.master = this.audio.createGain();
+          const limiter = this.audio.createDynamicsCompressor();
+          limiter.threshold.value = -15;
+          limiter.knee.value = 12;
+          limiter.ratio.value = 9;
+          limiter.attack.value = 0.003;
+          limiter.release.value = 0.19;
+          this.master.connect(limiter);
+          limiter.connect(this.audio.destination);
+          this.recordDestination = this.audio.createMediaStreamDestination();
+          limiter.connect(this.recordDestination);
+          this.setMasterVolume(+( $("volume").value ));
+        }
+        await this.audio.resume();
+      }
+      setMasterVolume(value) {
+        if (this.master && this.audio) {
+          this.master.gain.setTargetAtTime((value / 100) * 0.55, this.audio.currentTime, 0.02);
+        }
+      }
+      createVoice(side) {
+        if (this.voices[side] || !this.audio) return;
+        const filter = this.audio.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.Q.value = 1.4;
+        filter.frequency.value = 3600;
+        const envelope = this.audio.createGain();
+        envelope.gain.value = 0;
+        filter.connect(envelope);
+        envelope.connect(this.master);
+        const oscs = [];
+        const gains = [];
+        for (let i = 0; i < 3; i++) {
+          const osc = this.audio.createOscillator();
+          osc.type = $("wave").value;
+          const gain = this.audio.createGain();
+          gain.gain.value = i === 0 ? .64 : (i === 1 ? .19 : .10);
+          osc.connect(gain);
+          gain.connect(filter);
+          osc.start();
+          oscs.push(osc);
+          gains.push(gain);
+        }
+        this.voices[side] = { oscs, gains, envelope, filter };
+      }
+      setVoice(side, midi, y, active, intervals) {
+        if (!this.audio) return;
+        this.createVoice(side);
+        const voice = this.voices[side];
+        const now = this.audio.currentTime;
+        const gains = side === "Right" ? [.50, .36, .32] : [.86, .11, .04];
+        for (let i = 0; i < voice.oscs.length; i++) {
+          voice.oscs[i].type = $("wave").value;
+          voice.oscs[i].frequency.setTargetAtTime(freq(midi + intervals[i]), now, 0.02);
+          voice.gains[i].gain.setTargetAtTime(gains[i], now, 0.015);
+        }
+        const cutoff = 300 + Math.pow(1 - clamp(y, 0, 1), 2) * 10000;
+        voice.filter.frequency.setTargetAtTime(cutoff, now, 0.045);
+        voice.envelope.gain.setTargetAtTime(active ? (side === "Right" ? .28 : .40) : 0, now, active ? .025 : .035);
+      }
+      release(side) {
+        if (!this.audio || !this.voices[side]) return;
+        this.voices[side].envelope.gain.setTargetAtTime(0, this.audio.currentTime, .025);
+      }
+      allOff() { this.release("Left"); this.release("Right"); }
+      async playPreview(midi, intervals = [0]) {
+        await this.init();
+        const t = this.audio.currentTime;
+        const g = this.audio.createGain();
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(.20, t + .025);
+        g.gain.setValueAtTime(.20, t + .30);
+        g.gain.exponentialRampToValueAtTime(.0001, t + .8);
+        g.connect(this.master);
+        for (const interval of intervals) {
+          const osc = this.audio.createOscillator();
+          osc.type = $("wave").value;
+          osc.frequency.value = freq(midi + interval);
+          const v = this.audio.createGain();
+          v.gain.value = 1 / Math.max(1, intervals.length);
+          osc.connect(v);
+          v.connect(g);
+          osc.start(t);
+          osc.stop(t + .82);
+          osc.onended = () => { osc.disconnect(); v.disconnect(); };
+        }
+        setTimeout(() => g.disconnect(), 950);
+      }
+      async close() {
+        if (this.audio) {
+          this.allOff();
+          for (const v of Object.values(this.voices)) v.oscs.forEach(o => { try { o.stop(); } catch (_) {} });
+          this.voices = {};
+          await this.audio.close();
+          this.audio = null;
+          this.master = null;
+        }
+      }
+    }
+    const synth = new SoundEngine();
+
+    function chordName(midi, intervals) {
+      const [third, fifth] = intervals.slice(1);
+      const suffix = third === 3 && fifth === 7 ? "m"
+        : third === 3 && fifth === 6 ? "dim"
+        : third === 4 && fifth === 8 ? "+" : "";
+      return labels[midi % 12] + suffix;
+    }
+
+    function refreshNotes() {
+      const tonic = Number($("tonic").value);
+      const scaleName = $("scale").value;
+      const currentScale = scales[scaleName];
+      const harmony = scaleName === "MINOR" ? scales.MINOR : scales.MAJOR;
+      // Major/Minor: tujuh derajat + oktaf tinggi. Pentatonic: setelah nada kelima
+      // lanjut ke oktaf berikutnya agar seluruh delapan gestur tetap berfungsi.
+      const offsets = Array.from({ length: 8 }, (_, i) =>
+        currentScale[i % currentScale.length] + 12 * Math.floor(i / currentScale.length));
+      fingerNotes = offsets.map(interval => 60 + tonic + interval);
+      fingerChords = offsets.map(interval => {
+        const degree = harmony.indexOf(interval % 12);
+        const rootMidi = 48 + tonic + interval;
+        const octave = Math.floor(interval / 12);
+        const triad = [0, 2, 4].map(step => {
+          const d = degree + step;
+          return 48 + tonic + harmony[d % 7] + 12 * (octave + Math.floor(d / 7));
+        });
+        const intervals = triad.map(n => n - rootMidi);
+        return {
+          midi: rootMidi,
+          intervals,
+          name: chordName(rootMidi, intervals) + (octave ? " ↑" : "")
+        };
+      });
+      const cards = fingerNotes.map((midi, i) => {
+        const card = document.createElement("div");
+        card.className = "key";
+        card.dataset.index = String(i);
+        const title = document.createElement("span");
+        title.className = "finger-tag";
+        title.textContent = GESTURE_LABELS[i];
+        const note = document.createElement("button");
+        note.className = "preview note";
+        note.type = "button";
+        note.textContent = `L: ${midiName(midi)}`;
+        note.title = `Uji nada tangan kiri: ${midiName(midi)} (${GESTURE_LABELS[i]})`;
+        const chord = document.createElement("button");
+        chord.className = "preview chord";
+        chord.type = "button";
+        chord.textContent = `R: ${fingerChords[i].name}`;
+        chord.title = `Uji chord tangan kanan: ${fingerChords[i].name} (${GESTURE_LABELS[i]})`;
+        const preview = async (event, isChord) => {
+          try {
+            const target = isChord ? fingerChords[i] : { midi, intervals: [0] };
+            await synth.playPreview(target.midi, target.intervals);
+            event.currentTarget.classList.add("on");
+            setTimeout(() => event.currentTarget.classList.remove("on"), 300);
+          } catch (err) { showError(err); }
+        };
+        note.addEventListener("click", event => preview(event, false));
+        chord.addEventListener("click", event => preview(event, true));
+        card.append(title, note, chord);
+        return card;
+      });
+      $("keys").replaceChildren(...cards);
+      $("scaleGuide").textContent = `1–8: ${fingerNotes.map(midiName).join(" · ")}`;
+      updateKeys();
+    }
+
+    function updateKeys() {
+      const left = hands.Left.detected ? hands.Left.count : 0;
+      const right = hands.Right.detected ? hands.Right.count : 0;
+      $("keys").querySelectorAll(".key").forEach((card, i) => {
+        card.classList.toggle("on-left", left === i + 1);
+        card.classList.toggle("on-right", right === i + 1);
+      });
+    }
+
+    function displayState() {
+      handCount.textContent = `${visibleHands}/2 HANDS  ·  ${running ? (useGpu ? "GPU TRACKING" : "CPU TRACKING") : "CAMERA OFF"}`;
+      $("light").classList.toggle("on", running);
+      const left = hands.Left.detected && hands.Left.count > 0 ? midiName(fingerNotes[hands.Left.count - 1]) : "--";
+      const right = hands.Right.detected && hands.Right.count > 0 ? fingerChords[hands.Right.count - 1].name : "--";
+      liveNote.textContent = `L: ${left}   |   R: ${right}`;
+      $("leftStatus").textContent = `LEFT: ${hands.Left.detected ? hands.Left.count : "--"} · ${left}`;
+      $("rightStatus").textContent = `RIGHT: ${hands.Right.detected ? hands.Right.count : "--"} · ${right}`;
+      const fingerNames = ["IBU", "TEL", "TGH", "MNS", "KEL"];
+      for (const side of ["Left", "Right"]) {
+        const h = hands[side];
+        const label = side === "Left" ? "leftFingers" : "rightFingers";
+        $(label).textContent = h.detected && h.fingers
+          ? `${side === "Left" ? "KIRI" : "KANAN"} | ${fingerNames.map((name, i) => name + ":" + (h.fingers[i] ? "1" : "0")).join("  ")}`
+          : `${side === "Left" ? "KIRI" : "KANAN"} | belum terlihat`;
+      }
+      $("fingerReadout").classList.toggle("hidden", !running);
+      updateKeys();
+      hint.classList.toggle("hidden", !running || visibleHands > 0);
+      hint.textContent = "1–5 jari atau tiga kombinasi khusus; kiri = nada, kanan = chord. Kepalkan tangan = diam.";
+    }
+
+    function angle(a, b, c) {
+      const ar = aspectRatio();
+      const ux = (a.x - b.x) * ar, uy = a.y - b.y;
+      const vx = (c.x - b.x) * ar, vy = c.y - b.y;
+      const dot = ux * vx + uy * vy;
+      const size = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+      return Math.acos(clamp(dot / Math.max(size, 1e-8), -1, 1)) * 180 / Math.PI;
+    }
+
+    function raisedFingers(points, previousThumbOpen = false) {
+      // Kembalikan [IBU, TEL, TENGAH, MANIS, KELINGKING].
+      // Semua jarak/sudut dihitung dengan koreksi rasio kamera.
+      const fingers = [];
+      for (const [mcp, pip, tip] of [[5, 6, 8], [9, 10, 12], [13, 14, 16], [17, 18, 20]]) {
+        const straight = angle(points[mcp], points[pip], points[tip]) > 147;
+        const out = distance(points[tip], points[0]) > distance(points[pip], points[0]) * 1.045;
+        fingers.push(straight && out);
+      }
+
+      // FIX IBU JARI: ukur penyebaran di sisi LUAR telapak, bukan sekadar
+      // jarak ujung ibu jari (4) dari jari tengah (9) dengan rasio kaku 1.25.
+      // Vektor 5 -> 17 adalah sumbu melintang telapak; metode ini tetap
+      // bekerja saat tangan kiri/kanan diputar, mirroring kamera, atau digeser.
+      const ar = aspectRatio();
+      const dx = (points[17].x - points[5].x) * ar;
+      const dy = points[17].y - points[5].y;
+      const palmSq = Math.max(dx * dx + dy * dy, 1e-8);
+      const palmWidth = Math.sqrt(palmSq);
+      const lateral = (landmark) =>
+        (((landmark.x - points[5].x) * ar) * dx + (landmark.y - points[5].y) * dy) / palmSq;
+      const tipLateral = lateral(points[4]);
+      const ipLateral = lateral(points[3]);
+      const lateralExtension = ipLateral - tipLateral;
+      const indexExtension = (distance(points[4], points[5]) - distance(points[3], points[5])) / palmWidth;
+      const thumbAngle = angle(points[2], points[3], points[4]);
+
+      // Slider 20..95: makin tinggi => lebih peka; histeresis membantu stabil.
+      const sensitivity = Number($("thumbSensitivity").value);
+      const sideLimit = -0.22 + sensitivity * .002;
+      const extensionLimit = .12 - sensitivity * .001;
+      const angleLimit = 148 - sensitivity * .24;
+      const hysteresis = previousThumbOpen ? .025 : 0;
+      const outsidePalm = tipLateral < sideLimit + hysteresis;
+      const sufficientlyExtended = (lateralExtension > extensionLimit - hysteresis)
+        || (indexExtension > extensionLimit - hysteresis);
+      const thumbOpen = thumbAngle > angleLimit && outsidePalm && sufficientlyExtended;
+
+      return [thumbOpen, ...fingers];
+    }
+
+    function classifyGesture(fingers) {
+      const [ibu, telunjuk, tengah, manis, kelingking] = fingers;
+      // PENTING: Gestur khusus harus diperiksa terlebih dahulu. Kalau hanya
+      // menghitung jari, IBU+KEL akan keliru menjadi D, bukan A.
+      if (ibu && !telunjuk && !tengah && !manis && kelingking) return 6; // A
+      if (ibu && telunjuk && !tengah && !manis && kelingking) return 7; // B
+      if (!ibu && telunjuk && !tengah && !manis && kelingking) return 8; // C tinggi
+      return fingers.filter(Boolean).length; // 0 = diam, 1..5 = C..G
+    }
+
+    function drawHand(points, side, active) {
+      const col = colors[side];
+      ctx2d.save();
+      ctx2d.strokeStyle = col;
+      ctx2d.lineWidth = active ? 4.5 : 3;
+      ctx2d.shadowColor = col;
+      ctx2d.shadowBlur = active ? 14 : 8;
+      const palm = [0, 1, 5, 9, 13, 17];
+      ctx2d.beginPath();
+      palm.forEach((index, i) => {
+        const p = points[index];
+        if (i === 0) ctx2d.moveTo(p.x * canvas.width, p.y * canvas.height);
+        else ctx2d.lineTo(p.x * canvas.width, p.y * canvas.height);
+      });
+      ctx2d.closePath();
+      ctx2d.fillStyle = side === "Left" ? "#fa795d1c" : "#95efd91c";
+      ctx2d.fill();
+      for (const { start, end } of HandLandmarker.HAND_CONNECTIONS) {
+        const a = points[start], b = points[end];
+        ctx2d.beginPath();
+        ctx2d.moveTo(a.x * canvas.width, a.y * canvas.height);
+        ctx2d.lineTo(b.x * canvas.width, b.y * canvas.height);
+        ctx2d.stroke();
+      }
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        ctx2d.beginPath();
+        ctx2d.arc(p.x * canvas.width, p.y * canvas.height, i === 4 || i === 8 ? 7 : 4, 0, Math.PI * 2);
+        ctx2d.fillStyle = col;
+        ctx2d.fill();
+      }
+      ctx2d.restore();
+    }
+
+    function updateHand(points, side) {
+      const h = hands[side];
+      h.detected = true;
+      const fingerState = raisedFingers(points, h.thumbOpen);
+      h.fingers = fingerState;
+      h.thumbOpen = fingerState[0];
+      const n = classifyGesture(fingerState);
+      if (h.candidate === n) h.frames++;
+      else { h.candidate = n; h.frames = 1; }
+      if (h.frames >= FINGER_STABLE_FRAMES) h.count = n;
+      const wristY = points[9].y;
+      h.y = .7 * h.y + .3 * wristY;
+      if (h.count > 0) {
+        const i = h.count - 1;
+        if (side === "Left") synth.setVoice(side, fingerNotes[i], h.y, true, [0, 12, 24]);
+        else synth.setVoice(side, fingerChords[i].midi, h.y, true, fingerChords[i].intervals);
+      } else synth.release(side);
+      drawHand(points, side, h.count > 0);
+    }
+
+    function render(timestamp) {
+      if (!running) return;
+      requestId = requestAnimationFrame(render);
+      if (timestamp - lastDetection < 34 || video.readyState < 2 || video.currentTime === lastVideoTime) return;
+      lastDetection = timestamp;
+      lastVideoTime = video.currentTime;
+      try {
+        const result = handLandmarker.detectForVideo(video, timestamp);
+        ctx2d.clearRect(0, 0, canvas.width, canvas.height);
+        hands.Left.detected = false;
+        hands.Right.detected = false;
+        const list = result.landmarks || [];
+        const classifications = result.handednesses || [];
+        visibleHands = list.length;
+        for (let i = 0; i < list.length; i++) {
+          const guessed = classifications[i]?.[0]?.categoryName;
+          // MediaPipe memberi handedness dengan asumsi citra selfie mirror;
+          // frame video mentah belum dibalik, hanya CSS yang mencerminkan layar.
+          let side = guessed === "Left" ? "Right" : guessed === "Right" ? "Left" : (i === 0 ? "Right" : "Left");
+          if ($("swapHands").checked) side = side === "Left" ? "Right" : "Left";
+          updateHand(list[i], side);
+        }
+        for (const side of ["Left", "Right"]) {
+          if (!hands[side].detected) {
+            hands[side].count = 0; hands[side].candidate = -1; hands[side].frames = 0; hands[side].fingers = null; hands[side].thumbOpen = false; synth.release(side);
+          }
+        }
+        displayState();
+      } catch (error) {
+        console.error(error);
+        stop();
+        showError(error);
+      }
+    }
+
+    async function initLandmarker() {
+      if (handLandmarker) return;
+      const failures = [];
+      // Jika satu CDN tidak dapat diakses, coba CDN alternatif.
+      for (const source of MEDIAPIPE_SOURCES) {
+        try {
+          const mp = await import(`${source.url}/vision_bundle.mjs`);
+          const vision = await mp.FilesetResolver.forVisionTasks(`${source.url}/wasm`);
+          for (const delegate of ["GPU", "CPU"]) {
+            try {
+              const instance = await mp.HandLandmarker.createFromOptions(vision, {
+                baseOptions: { modelAssetPath: MODEL_URL, delegate },
+                runningMode: "VIDEO",
+                numHands: 2,
+                minHandDetectionConfidence: .55,
+                minHandPresenceConfidence: .5,
+                minTrackingConfidence: .5
+              });
+              HandLandmarker = mp.HandLandmarker;
+              FilesetResolver = mp.FilesetResolver;
+              handLandmarker = instance;
+              useGpu = delegate === "GPU";
+              console.info(`MediaPipe siap dari ${source.name} (${delegate})`);
+              return;
+            } catch (e) {
+              failures.push(`${source.name}/${delegate}: ${e.message || e}`);
+            }
+          }
+        } catch (e) {
+          failures.push(`${source.name}: ${e.message || e}`);
+        }
+      }
+      console.error("Rincian kegagalan MediaPipe:", failures);
+      const detail = failures.map(x => x.slice(0, 220)).join(" | ");
+      throw new Error(`MediaPipe gagal diinisialisasi. Detail: ${detail}`);
+    }
+
+    function showError(error) {
+      console.error(error);
+      welcome.classList.remove("hidden");
+      welcome.querySelector("h2").textContent = "GAGAL MEMULAI";
+      welcome.querySelector("p").textContent = error?.message || String(error);
+      startButton.disabled = false;
+      startButton.textContent = "COBA LAGI";
+    }
+
+    async function start() {
+      if (running || starting) return;
+      starting = true;
+      startButton.disabled = true;
+      startButton.textContent = "MEMUAT...";
+      try {
+        if (!window.isSecureContext) throw new Error("Kamera memerlukan localhost atau HTTPS.");
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error("Browser tidak mendukung webcam API.");
+        // AudioContext must be created/resumed in response to a user gesture.
+        await synth.init();
+        // Load ML assets BEFORE requesting camera. Failed downloads must not flash the webcam.
+        welcome.querySelector("p").textContent = "Memuat MediaPipe 0.10.35 dan model tangan... Harap periksa Console (F12) bila gagal.";
+        await initLandmarker();
+        welcome.querySelector("p").textContent = "MediaPipe siap. Meminta izin webcam...";
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false
+        });
+        video.srcObject = stream;
+        await video.play();
+        canvas.width = video.videoWidth || 1280;
+        canvas.height = video.videoHeight || 720;
+        lastVideoTime = -1;
+        lastDetection = 0;
+        running = true;
+        welcome.classList.add("hidden");
+        stopButton.disabled = false;
+        recordButton.disabled = typeof MediaRecorder === "undefined";
+        displayState();
+        requestId = requestAnimationFrame(render);
+      } catch (error) {
+        stream?.getTracks().forEach(t => t.stop());
+        stream = null;
+        video.srcObject = null;
+        showError(error);
+      } finally { starting = false; }
+    }
+
+    function stop() {
+      running = false;
+      cancelAnimationFrame(requestId);
+      stream?.getTracks().forEach(t => t.stop());
+      stream = null;
+      video.pause();
+      video.srcObject = null;
+      synth.allOff();
+      if (recorder && recorder.state === "recording") finishRecording();
+      ctx2d.clearRect(0, 0, canvas.width, canvas.height);
+      for (const h of Object.values(hands)) { h.count = 0; h.candidate = -1; h.frames = 0; h.detected = false; h.fingers = null; h.thumbOpen = false; }
+      visibleHands = 0;
+      stopButton.disabled = true;
+      recordButton.disabled = true;
+      welcome.classList.remove("hidden");
+      welcome.querySelector("h2").textContent = "GESTURE SYNTH / GS-04";
+      welcome.querySelector("p").textContent = "Gunakan 1–5 jari untuk C–G; ibu+kelingking untuk A; ibu+telunjuk+kelingking untuk B; telunjuk+kelingking untuk C tinggi. Kepalkan tangan untuk diam.";
+      startButton.disabled = false;
+      startButton.textContent = "START CAMERA + SOUND";
+      displayState();
+    }
+
+    function finishRecording() {
+      clearTimeout(recordTimeout);
+      clearInterval(recordInterval);
+      if (recorder && recorder.state === "recording") recorder.stop();
+      recordButton.textContent = "RECORD 15S";
+      recordButton.classList.remove("recording");
+    }
+    function startRecording() {
+      if (!running || !synth.recordDestination || typeof MediaRecorder === "undefined") return;
+      if (recorder?.state === "recording") { finishRecording(); return; }
+      const options = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find(t => MediaRecorder.isTypeSupported(t));
+      try {
+        recorder = new MediaRecorder(synth.recordDestination.stream, options ? { mimeType: options } : undefined);
+        recordedChunks = [];
+        recorder.ondataavailable = (e) => { if (e.data.size) recordedChunks.push(e.data); };
+        recorder.onstop = () => {
+          if (!recordedChunks.length) return;
+          const mime = recorder.mimeType || options || "audio/webm";
+          const ext = mime.includes("mp4") ? "m4a" : "webm";
+          const blob = new Blob(recordedChunks, { type: mime });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `gesture-synth-${new Date().toISOString().replace(/[:.]/g, "-")}.${ext}`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+        };
+        recorder.start();
+        const until = Date.now() + 15000;
+        recordButton.classList.add("recording");
+        recordInterval = setInterval(() => {
+          const seconds = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+          recordButton.textContent = `STOP REC ${seconds}S`;
+        }, 200);
+        recordTimeout = setTimeout(finishRecording, 15000);
+      } catch (error) { showError(error); }
+    }
+
+    $("tonic").addEventListener("change", refreshNotes);
+    $("scale").addEventListener("change", refreshNotes);
+    $("swapHands").addEventListener("change", () => {
+      synth.allOff();
+      for (const h of Object.values(hands)) { h.count = 0; h.candidate = -1; h.frames = 0; h.fingers = null; h.thumbOpen = false; }
+      displayState();
+    });
+    $("thumbSensitivity").addEventListener("input", () => {
+      $("thumbSensitivityValue").textContent = $("thumbSensitivity").value;
+      // Setelah ubah sensitivitas, izinkan classifier mengenali pola yang baru.
+      for (const h of Object.values(hands)) { h.candidate = -1; h.frames = 0; }
+    });
+    $("volume").addEventListener("input", () => {
+      $("volumeValue").textContent = $("volume").value;
+      synth.setMasterVolume(+( $("volume").value ));
+    });
+    startButton.addEventListener("click", start);
+    stopButton.addEventListener("click", stop);
+    recordButton.addEventListener("click", startRecording);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) synth.allOff(); });
+    window.addEventListener("beforeunload", () => { stream?.getTracks().forEach(t => t.stop()); });
+    refreshNotes();
+    displayState();
+  </script>
+</body>
+</html>

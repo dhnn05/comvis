@@ -1,4 +1,0 @@
-# Website statis: tidak memerlukan npm install atau npm run build.
-[build]
-  publish = "."
-  command = "echo Static site ready"

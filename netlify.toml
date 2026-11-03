@@ -1,4 +1,0 @@
-# Static Netlify deployment; no npm dependencies at build time.
-[build]
-  publish = "."
-  command = "echo Static site ready"

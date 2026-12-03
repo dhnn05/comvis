@@ -216,6 +216,9 @@
     const video = $("camera");
     const canvas = $("canvas");
     const ctx2d = canvas.getContext("2d");
+    // Preprocessing grayscale hanya untuk input MediaPipe; tampilan tetap sama.
+    const grayscaleCanvas = document.createElement("canvas");
+    const grayscaleCtx = grayscaleCanvas.getContext("2d");
     const startButton = $("startButton");
     const stopButton = $("stopButton");
     const recordButton = $("recordButton");
@@ -597,7 +600,9 @@
       lastDetection = timestamp;
       lastVideoTime = video.currentTime;
       try {
-        const result = handLandmarker.detectForVideo(video, timestamp);
+        // Salin frame kamera ke canvas grayscale sebelum inferensi.
+        grayscaleCtx.drawImage(video, 0, 0, grayscaleCanvas.width, grayscaleCanvas.height);
+        const result = handLandmarker.detectForVideo(grayscaleCanvas, timestamp);
         ctx2d.clearRect(0, 0, canvas.width, canvas.height);
         hands.Left.detected = false;
         hands.Right.detected = false;
@@ -692,6 +697,9 @@
         await video.play();
         canvas.width = video.videoWidth || 1280;
         canvas.height = video.videoHeight || 720;
+        grayscaleCanvas.width = canvas.width;
+        grayscaleCanvas.height = canvas.height;
+        grayscaleCtx.filter = "grayscale(100%)";
         lastVideoTime = -1;
         lastDetection = 0;
         running = true;

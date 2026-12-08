@@ -493,7 +493,7 @@
       // Semua jarak/sudut dihitung dengan koreksi rasio kamera.
       const fingers = [];
       for (const [mcp, pip, tip] of [[5, 6, 8], [9, 10, 12], [13, 14, 16], [17, 18, 20]]) {
-        const straight = angle(points[mcp], points[pip], points[tip]) > 147;
+        const straight = angle(points[mcp], points[pip], points[tip]) > 150;
         const out = distance(points[tip], points[0]) > distance(points[pip], points[0]) * 1.045;
         fingers.push(straight && out);
       }

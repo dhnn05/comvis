@@ -613,7 +613,7 @@
           const guessed = classifications[i]?.[0]?.categoryName;
           // MediaPipe memberi handedness dengan asumsi citra selfie mirror;
           // frame video mentah belum dibalik, hanya CSS yang mencerminkan layar.
-          let side = guessed === "Left" ? "Right" : guessed === "Right" ? "Left" : (i === 0 ? "Right" : "Left");
+          let side = guessed === "Left" ? "Left" : guessed === "Right" ? "Right" : (i === 0 ? "Left" : "Right");
           if ($("swapHands").checked) side = side === "Left" ? "Right" : "Left";
           updateHand(list[i], side);
         }
